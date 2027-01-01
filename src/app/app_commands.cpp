@@ -80,6 +80,7 @@
 #include "session.h"
 #include "theme_pack_apply.h"
 #include "context_menu.h"
+#include "ctx_session_lease.h"
 #include "actions/action_registry.h"
 #include "ai_assistant.h"
 #include "ai_assistant_chat.h"
@@ -3225,6 +3226,11 @@ void MaybePrefetchHoverCtxMenu(AppState& s) {
     if (s.hoverRow >= tab->CountBound()) return;
     std::wstring path = EntryFullPath(*tab, s.hoverRow);
     if (path.empty() || path == s.ctxHoverPrefetched) return;
+    // As removals shift rows under a stationary pointer, each new path would
+    // otherwise restart a query for the entire remaining selection.
+    const bool selected = tab->IsSelected(s.hoverRow);
+    if ((selected && tab->SelectedCount() > app::kMaxBackgroundContextItems) ||
+        s.delete_preflight || s.ops.HasPendingOperations()) return;
     // Speculative COM menu queries spin up dozens of shell-extension threads
     // that contend with the single head on mechanical HDDs and stall on
     // network/cloud/removable media. Defer until the user actually right-clicks.
@@ -3257,7 +3263,6 @@ void MaybePrefetchHoverCtxMenu(AppState& s) {
         }
     }
     s.ctxHoverPrefetched = path;
-    const bool selected = tab->IsSelected(s.hoverRow);
     const auto indices = selected ? tab->SelectedIndices() : std::vector<int>{s.hoverRow};
     // A selected drive can share a menu with a phone. Check the entire request
     // without looking up a Shell ID or asking the device registry.

@@ -11,6 +11,7 @@ static std::mutex handles_mutex;
 static std::set<HANDLE> events;
 static HANDLE entered=nullptr,release_query=nullptr;
 static std::atomic<bool> block_query{false};
+static std::atomic<bool> bind_cancelled{false};
 static HANDLE WINAPI TestEvent(LPSECURITY_ATTRIBUTES attributes,BOOL manual,BOOL initial,LPCWSTR name){
     if(++event_calls==fail_event){SetLastError(ERROR_NOT_ENOUGH_MEMORY);return nullptr;}
     HANDLE event=CreateEventW(attributes,manual,initial,name);
@@ -28,7 +29,14 @@ static bool archive_fixture = false;
 static HRESULT ArchiveQuery(const CtxHandlerDesc&, const CtxBind&, HWND, UINT, UINT, UINT,
                             CtxHandlerSlot&, std::atomic<int>*);
 static std::vector<CtxHandlerDesc> TestHandlers(bool,const std::wstring&,const std::vector<std::wstring>&){CtxHandlerDesc desc;desc.clsid_text=L"isolated-test-handler";return {desc};}
-static bool TestBind(const std::vector<std::wstring>&,bool,CtxBind&){if(block_query){SetEvent(entered);WaitForSingleObject(release_query,10000);}return archive_fixture;}
+static bool TestBind(const std::vector<std::wstring>&, bool, CtxBind&, HANDLE cancel = nullptr) {
+    if (block_query) {
+        SetEvent(entered);
+        WaitForSingleObject(release_query, 10000);
+        bind_cancelled = cancel && WaitForSingleObject(cancel, 1000) == WAIT_OBJECT_0;
+    }
+    return archive_fixture;
+}
 }
 #define QueryOneHandler ArchiveQuery
 #define CreateEventW TestEvent
@@ -179,6 +187,7 @@ int wmain(int argc, wchar_t** argv){
     fail_event=0;fail_thread=false;block_query=true;
     entered=CreateEventW(nullptr,TRUE,FALSE,nullptr);release_query=CreateEventW(nullptr,TRUE,FALSE,nullptr);
     for(uint32_t sid=1;sid<=4;++sid){
+        bind_cancelled = false;
         ResetEvent(entered);ResetEvent(release_query);
         {std::lock_guard lock(g_ctx_mutex);g_ctx_sessions[sid]={};}
         auto* data=new CtxSessionData;data->session_id=sid;data->paths={L"C:\\isolated-test.fixture"};
@@ -192,6 +201,7 @@ int wmain(int argc, wchar_t** argv){
         SetEvent(release_query);
         const bool ended=thread&&WaitForSingleObject(thread,2000)==WAIT_OBJECT_0;
         check(consumed&&ended,"Close consumed during query reaches cleanup without 120-second session wait");
+        check(bind_cancelled, "closing a session signals the running selection bind");
         if(thread&&!ended){PostThreadMessageW(thread_id,WM_CTX_CLOSE,0,0);WaitForSingleObject(thread,3000);}
         if(thread)CloseHandle(thread);
         check(empty(),"repeated early closes return worker event handles to baseline");
