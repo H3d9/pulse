@@ -265,27 +265,6 @@ int wmain(int argc, wchar_t** argv) {
         Check(!CanReuseContextSession(1000, 61000), "renew session before host expiration");
         Check(!CanReuseContextSession(1000, 121000), "expired host session is never reused");
         Check(!CanReuseContextSession(1000, 999), "invalid elapsed clock does not reuse session");
-        using namespace pulse;
-        app::ContextMenuPrefs prefs;
-        app::ContextMenuController controller;
-        app::ContextMenuController::ShellOperations operations;
-        uint32_t token = 0;
-        std::vector<uint32_t> closed;
-        operations.query = [&](std::vector<std::wstring>, HWND, bool, bool,
-                               std::vector<std::wstring>) { return ++token; };
-        operations.close = [&](uint32_t id) { closed.push_back(id); };
-        controller.SetShellOperations(std::move(operations));
-        controller.StartQuery(prefs, nullptr, {L"a.txt", L"b.txt"}, false, L".txt", false, {}, {});
-        controller.Close();
-        Check(closed.empty(), "a small selection can still finish learning its layout");
-        std::vector<std::wstring> bulk;
-        for (int i = 0; i < 1000; ++i) bulk.push_back(std::to_wstring(i) + L".txt");
-        controller.StartQuery(prefs, nullptr, std::move(bulk), false, L".txt", false, {}, {});
-        controller.Close();
-        Check(token == 2 && closed == std::vector<uint32_t>{2},
-              "an explicit bulk query runs but closes immediately without replacing the small drain");
-        controller.InvalidateCaches();
-        Check(closed == std::vector<uint32_t>{2, 1}, "the small drain still closes on invalidation");
         return failures ? 1 : 0;
     }
     if (argc == 2 && std::wstring_view(argv[1]) == L"--nested-only") return NestedMenuControllerTests();

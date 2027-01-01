@@ -106,7 +106,7 @@ std::vector<CtxHandlerDesc> EnumerateCtxHandlers(
     const std::vector<std::wstring>& disabled_clsids);
 
 bool BindCtxSelection(const std::vector<std::wstring>& paths, bool background,
-                      CtxBind& out, HANDLE cancel = nullptr);
+                      CtxBind& out);
 
 // `phase`, when given, is set to 1 once the extension is created and
 // initialized, right before its own QueryContextMenu runs.

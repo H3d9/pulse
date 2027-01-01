@@ -48,13 +48,6 @@ int RunContextMenuSpeedTest(pulse::AppState& state, const wchar_t* output) {
     const auto fixture = base / L"fixture";
     std::filesystem::create_directories(fixture / L"folder");
     std::ofstream(fixture / L"sample.txt") << "Menu timing fixture";
-    wchar_t case_name[32] = L"txt";
-    GetEnvironmentVariableW(L"PULSE_TEST_MENU_CASE", case_name, ARRAYSIZE(case_name));
-    const bool bulk = wcscmp(case_name, L"bulk") == 0;
-    if (bulk) {
-        for (int i = 0; i < 32; ++i)
-            std::ofstream(fixture / (std::to_wstring(i) + L".txt")) << "Bulk menu fixture";
-    }
     state.appPrefs.persist = false;
     state.ctxMenuPrefs.persist = false;
     NavigateTo(state, fixture.wstring());
@@ -73,29 +66,10 @@ int RunContextMenuSpeedTest(pulse::AppState& state, const wchar_t* output) {
         Sleep(5);
     }
     if (!tab || tab->loading || tab->pending_generation || tab->EntryCount() < 2) return 5;
+    wchar_t case_name[32] = L"txt";
+    GetEnvironmentVariableW(L"PULSE_TEST_MENU_CASE", case_name, ARRAYSIZE(case_name));
     const bool background = wcscmp(case_name, L"background") == 0;
-    if (bulk) {
-        if (tab->EntryCount() < 34) return 8;
-        const auto hover = [&] {
-            state.hoverRow = 0;
-            state.ctxHoverSince = GetTickCount64() - 200;
-            state.ctxHoverPrefetched.clear();
-            MaybePrefetchHoverCtxMenu(state);
-            state.hoverRow = -1;
-            return !state.context_menu.AnswersComplete();
-        };
-        tab->SelectOnly(0);
-        const auto task = state.ops.CreateExternalTask(L"Busy", L"File operation");
-        const bool busy_query = hover();
-        state.context_menu.Close();
-        state.ops.FinishExternalTask(task, ops::ExternalOutcome::Completed);
-        tab->SelectAll();
-        const bool bulk_query = hover();
-        std::printf("[HOVER] busy_query=%d bulk_query=%d selected=%d\n",
-                    busy_query, bulk_query, tab->SelectedCount());
-        if (!task || busy_query || bulk_query) return 9;
-        // Keep the entire selection for the explicit right-clicks below.
-    } else if (!background) {
+    if (!background) {
         const auto name = wcscmp(case_name, L"folder") == 0 ? L"folder" : L"sample.txt";
         bool selected = false;
         for (size_t i = 0; i < tab->EntryCount(); ++i) if (tab->EntryAt(i).name == name) {

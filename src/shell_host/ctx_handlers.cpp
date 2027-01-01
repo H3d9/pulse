@@ -901,11 +901,8 @@ std::vector<CtxHandlerDesc> EnumerateCtxHandlers(
 }
 
 bool BindCtxSelection(const std::vector<std::wstring>& paths, bool background,
-                      CtxBind& out, HANDLE cancel) {
-    const auto cancelled = [cancel] {
-        return cancel && WaitForSingleObject(cancel, 0) == WAIT_OBJECT_0;
-    };
-    if (paths.empty() || cancelled()) return false;
+                      CtxBind& out) {
+    if (paths.empty()) return false;
     if (background) {
         if (FAILED(pulse::shell_id::ParseId(ToParsingPath(paths.front()), &out.folder)) || !out.folder)
             return false;
@@ -915,7 +912,7 @@ bool BindCtxSelection(const std::vector<std::wstring>& paths, bool background,
             folder->Release();
         }
         RegOpenKeyExW(HKEY_CLASSES_ROOT, L"Directory\\Background", 0, KEY_READ, &out.assoc);
-        return !cancelled();
+        return true;
     }
 
     std::vector<PIDLIST_ABSOLUTE> pidls;
@@ -924,12 +921,6 @@ bool BindCtxSelection(const std::vector<std::wstring>& paths, bool background,
         PIDLIST_ABSOLUTE pidl = nullptr;
         if (SUCCEEDED(pulse::shell_id::ParseId(ToParsingPath(p), &pidl)) && pidl)
             pidls.push_back(pidl);
-        // A single Shell call may block, but a closed menu must not keep
-        // resolving thousands of subsequent paths or bind a partial selection.
-        if (cancelled()) {
-            for (auto parsed : pidls) CoTaskMemFree(parsed);
-            return false;
-        }
     }
     if (pidls.empty()) return false;
     IShellItemArray* array = nullptr;
@@ -965,7 +956,7 @@ bool BindCtxSelection(const std::vector<std::wstring>& paths, bool background,
         else
             RegOpenKeyExW(HKEY_CLASSES_ROOT, L"*", 0, KEY_READ, &out.assoc);
     }
-    return out.data != nullptr && !cancelled();
+    return out.data != nullptr;
 }
 
 HRESULT QueryOneHandler(const CtxHandlerDesc& handler, const CtxBind& bind,

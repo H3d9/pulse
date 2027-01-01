@@ -522,8 +522,7 @@ void ContextMenuController::StartQuery(
 
 void ContextMenuController::Close() {
     const uint32_t live = token_;
-    const bool drain = live != 0 && !com_ready_ && query_started_at_ != 0 &&
-                       paths_.size() <= kMaxBackgroundContextItems;
+    const bool drain = live != 0 && !com_ready_ && query_started_at_ != 0;
     Draining next;
     if (drain) {
         next = { live, CacheKey(background_, extension_, paths_.size() > 1), names_,
