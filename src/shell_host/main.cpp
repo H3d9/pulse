@@ -1940,7 +1940,7 @@ DWORD HandlerWorkerThreadImpl(LPVOID param) {
             w->items.clear();
             w->isolated_start_pin.reset();
         }
-    } else if (pulse::shell::BindCtxSelection(w->paths, w->background, bind)) {
+    } else if (pulse::shell::BindCtxSelection(w->paths, w->background, bind, w->exit_event)) {
         HWND owner = pulse::shell::ArchiveProvider(w->desc) ? archive_owner.Get() : w->owner;
         const HRESULT hr = pulse::shell::QueryOneHandler(
             w->desc, bind, owner, w->id_first, w->id_last, w->qcm_flags, w->slot, &w->phase);

@@ -268,7 +268,7 @@ private:
     bool com_layout_loaded_ = false;
     bool com_layout_dirty_ = false;
     CtxNames names_;  // names of the items the current query is for
-    // A menu closed before its complete answer leaves the host session running
+    // A small menu selection closed before its complete answer leaves the host session running
     // until that answer arrives (it is only stored, never shown), so a slow
     // machine still learns the layout. One at a time; the next one, a registry
     // flush or kDrainMs closes it.
